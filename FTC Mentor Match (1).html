@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FTC Mentor Match</title>
+<meta name="claude:search" content="A matchmaking and chat site for FIRST Tech Challenge (FTC) teams. Rookie teams post what help they need (fundraising, code, mechanical, portfolio, outreach) and veteran teams browse requests and message them. Veterans earn outreach credit that supports an Inspire Award submission.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff;--card:#fff;--ink:#111;--mut:#666;--line:#cfcfcf;--pri:#1f7a3d;--pri-ink:#fff;--acc:#1f7a3d;--soft:#eef6f0;--me:#1f7a3d;--them:#eee;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141414;--card:#1c1c1c;--ink:#eee;--mut:#999;--line:#3a3a3a;--soft:#1c2a21;--them:#2a2a2a;--acc:#4cc17a;--me:#1f7a3d;--pri:#3fb86b;--pri-ink:#0b1a10}}
+:root[data-theme="dark"]{--bg:#141414;--card:#1c1c1c;--ink:#eee;--mut:#999;--line:#3a3a3a;--soft:#1c2a21;--them:#2a2a2a;--acc:#4cc17a;--me:#1f7a3d;--pri:#3fb86b;--pri-ink:#0b1a10}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.9rem;margin:.2em 0}h2{margin:.2em 0 .5em}h3{margin:0}
+.hero{border-bottom:3px solid var(--pri);padding:0 0 12px;margin-bottom:18px}
+.hero p{margin:.4em 0;max-width:60ch}
+.benefit{background:var(--soft);border-left:4px solid var(--acc);padding:10px 14px;margin:14px 0}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:3px;padding:16px}
+.role{cursor:pointer;text-align:left;font:inherit;color:inherit}.role:hover{border-color:var(--pri)}
+.role .big{font-size:1.2rem;font-weight:700}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input[type=text],textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:9px 10px}
+textarea{min-height:90px;resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:140px}
+button.btn{font:inherit;font-weight:600;border:0;border-radius:3px;padding:9px 16px;cursor:pointer;background:var(--pri);color:var(--pri-ink)}
+button.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.btn:disabled{opacity:.5}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chip{font-size:.82rem;padding:3px 10px;border-radius:3px;background:var(--soft);border:1px solid var(--pri);color:var(--ink)}
+.chk{display:inline-flex;align-items:center;gap:6px;margin:4px 8px 4px 0;font-weight:500;border:1px solid var(--line);border-radius:3px;padding:5px 12px;cursor:pointer}
+.chk input{margin:0}
+.chk.on,.chip.f.on{background:var(--soft);border-color:var(--pri)}
+.chip.f{cursor:pointer;background:var(--card);border-color:var(--line);font:inherit;font-size:.82rem}
+.tabs{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap;align-items:center}
+.tabs .sp{flex:1}
+.muted{color:var(--mut);font-size:.9rem}
+.team{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.team .top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.chat{display:flex;flex-direction:column;height:420px}
+.msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:8px 0}
+.m{max-width:80%;padding:8px 12px;border-radius:4px;background:var(--them);overflow-wrap:anywhere}
+.m.me{align-self:flex-end;background:var(--me);color:#fff}
+.m small{display:block;opacity:.7;font-size:.72rem}
+.send{display:flex;gap:8px}.send input{flex:1}
+.note{padding:10px 12px;border-radius:8px;background:var(--soft);font-size:.9rem;margin:10px 0}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><p class="muted">Loading…</p></div>
+<script>
+const DEVHASH="bcfd4ef70986394373977b0e5511593f5b5b3b13f988dfca620b704e99a51284";
+const NEEDS={fund:"Fundraising",code:"Technical: code",mech:"Technical: mechanical",portfolio:"Portfolio",outreach:"Outreach"};
+const S={dev:false,confirm:null,db:null,uid:null,me:null,teams:[],msgs:[],view:"home",role:null,thread:null,filter:null,err:"",ready:false};
+const $=s=>document.querySelector(s);
+const esc=t=>String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const label=t=>"#"+esc(t.number)+" "+esc(t.name);
+
+const BENEFIT=`<div class="benefit"><strong>Why veterans should join:</strong> Mentoring rookie teams is real outreach. Helping a team with fundraising, code, mechanical design or a portfolio gives you documented community impact, which builds the outreach story behind an <strong>Inspire Award</strong> submission. Connect with rookies, help them grow, and keep the records for your portfolio.</div>`;
+
+function render(){
+  const keep=$("#msg")?$("#msg").value:"";
+  const a=$("#app");
+  if(!S.ready){a.innerHTML='<p class="muted">Loading…</p>';return}
+  if(!S.db){a.innerHTML=head()+'<div class="note">Please sign in to claude.ai and open this page again to use the shared team directory and chat.</div>';return}
+  if(S.view==="home")a.innerHTML=head()+home();
+  else if(S.view==="setup")a.innerHTML=setup();
+  else if(S.view==="dev")a.innerHTML=devView();
+  else a.innerHTML=shell();
+  if($("#msg")){$("#msg").value=keep;const m=$(".msgs");if(m)m.scrollTop=m.scrollHeight}
+}
+function head(){return `<div class="hero"><div class="muted">Built by Team 14712 · Ruckus Robotics</div><h1>FTC Mentor Match</h1><p>Connecting FIRST Tech Challenge rookie teams with veteran teams who can help them succeed.</p>${BENEFIT}</div>`}
+function home(){return `<h2>I am a…</h2><div class="grid">
+<button class="card role" data-act="role" data-r="rookie"><div class="big">Rookie team</div><p class="muted">Tell veteran teams what you need: fundraising, code, mechanical, portfolio or outreach help.</p></button>
+<button class="card role" data-act="role" data-r="veteran"><div class="big">Veteran team</div><p class="muted">Browse rookie requests, offer help, and earn outreach impact toward the Inspire Award.</p></button></div><p><button class="btn alt" data-act="devopen">Dev mode</button></p>`}
+function setup(){
+  const r=S.role,t=S.me||{};
+  return `<div class="wrap" style="padding:0"><h2>${r==="rookie"?"Rookie":"Veteran"} team details</h2><div class="card">
+<div class="row"><div><label>Team number</label><input type="text" id="num" inputmode="numeric" value="${esc(t.number)}"></div>
+<div><label>Team name</label><input type="text" id="nm" value="${esc(t.name)}"></div></div>
+<label>Country / State</label><input type="text" id="reg" placeholder="e.g. USA / New Jersey" value="${esc(t.region)}">
+${r==="rookie"?`<label>Area(s) you need help with</label><div>${Object.entries(NEEDS).map(([k,v])=>`<label class="chk ${(t.needs||[]).includes(k)?"on":""}"><input type="checkbox" class="need" value="${k}" ${(t.needs||[]).includes(k)?"checked":""}>${v}</label>`).join("")}</div>
+<label>Describe your request</label><textarea id="req" placeholder="What are you stuck on? What would help most?">${esc(t.request)}</textarea>`:""}
+<p class="muted" style="color:#d33">${esc(S.err)}</p>
+<div class="row"><button class="btn" data-act="save">${S.me?"Save":"Enter site"}</button><button class="btn alt" data-act="${S.me?"back":"home"}">Back</button></div></div></div>`;
+}
+function shell(){
+  const v=S.role==="veteran";
+  return head()+`<div class="tabs"><button class="btn ${S.view==="dash"?"":"alt"}" data-act="view" data-v="dash">${v?"Rookie requests":"My request"}</button><button class="btn ${S.view==="chat"?"":"alt"}" data-act="view" data-v="chat">Messages</button><span class="sp"></span><span class="muted">${label(S.me)} · ${esc(S.me.region)}</span><button class="btn alt" data-act="edit">Edit profile</button><button class="btn alt" data-act="devopen">Dev</button></div>`+(S.view==="chat"?chatView():v?vetDash():rookieDash());
+}
+function vetDash(){
+  let rk=S.teams.filter(t=>t.role==="rookie");
+  const all=rk.length;
+  if(S.filter)rk=rk.filter(t=>(t.needs||[]).includes(S.filter));
+  return `<div class="chips"><button class="chip f ${!S.filter?"on":""}" data-act="filter" data-k="">All</button>${Object.entries(NEEDS).map(([k,v])=>`<button class="chip f ${S.filter===k?"on":""}" data-act="filter" data-k="${k}">${v}</button>`).join("")}</div>`+
+  (rk.length?rk.map(t=>`<div class="card team"><div class="top"><h3>${label(t)}</h3><span class="muted">${esc(t.region)}</span></div><div class="chips">${(t.needs||[]).map(n=>`<span class="chip">${esc(NEEDS[n]||n)}</span>`).join("")}</div><div>${esc(t.request)}</div><div><button class="btn" data-act="msg" data-id="${esc(t.id)}">Offer help</button></div></div>`).join(""):`<div class="card muted">${all?"No rookie requests match this filter.":"No rookie teams have posted a request yet. Check back soon."}</div>`);
+}
+function rookieDash(){
+  const t=S.me;
+  return `<div class="card team"><div class="top"><h3>Your request is live</h3></div><div class="chips">${(t.needs||[]).map(n=>`<span class="chip">${esc(NEEDS[n])}</span>`).join("")}</div><div>${esc(t.request)}</div><p class="muted">Veteran teams can see this on their dashboard and message you. Use Edit profile to update it, and check Messages for offers.</p></div>`;
+}
+function threads(){
+  const m={};
+  S.msgs.forEach(x=>{(m[x.thread]=m[x.thread]||[]).push(x)});
+  Object.values(m).forEach(a=>a.sort((p,q)=>p.ts-q.ts));
+  if(S.thread&&!m[S.thread.id])m[S.thread.id]=[];
+  return m;
+}
+function other(id,t){ // counterpart label
+  const x=S.role==="veteran"?{n:t.rn,u:t.rookieId}:{n:t.vn,u:t.vetId};return x.n||"Team";
+}
+function chatView(){
+  const m=threads(),ids=Object.keys(m);
+  if(!ids.length)return `<div class="card muted">No conversations yet. ${S.role==="veteran"?"Open Rookie requests and press “Offer help”.":"Veteran teams will message you here once they see your request."}</div>`;
+  if(!S.thread||!m[S.thread.id])S.thread={id:ids[0]};
+  const cur=m[S.thread.id],first=cur[0]||S.thread;
+  const nm=cur.length?(S.role==="veteran"?cur[0].rn:cur[0].vn):S.thread.label;
+  return `<div class="chips">${ids.map(id=>{const a=m[id],lab=a.length?(S.role==="veteran"?a[0].rn:a[0].vn):S.thread.label;return `<button class="chip f ${id===S.thread.id?"on":""}" data-act="thread" data-id="${esc(id)}">${esc(lab)}</button>`}).join("")}</div>
+<div class="card chat"><h3>Chat with ${esc(nm)}</h3><div class="msgs">${cur.length?cur.map(x=>`<div class="m ${x.from===S.uid?"me":""}"><small>${esc(x.fromLabel)}</small>${esc(x.text)}</div>`).join(""):'<p class="muted">Say hello and describe how you can help.</p>'}</div>
+<div class="send"><input type="text" id="msg" placeholder="Type a message" maxlength="1000"><button class="btn" data-act="send">Send</button></div></div>`;
+}
+
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-act]");if(!b)return;const d=b.dataset;
+  if(d.act==="role"){S.role=d.r;S.view="setup";S.err="";render()}
+  else if(d.act==="home"){S.view="home";render()}
+  else if(d.act==="back"){S.view="dash";render()}
+  else if(d.act==="edit"){S.view="setup";S.err="";render()}
+  else if(d.act==="view"){S.view=d.v;render()}
+  else if(d.act==="filter"){S.filter=d.k||null;render()}
+  else if(d.act==="thread"){S.thread={id:d.id};render()}
+  else if(d.act==="msg"){
+    const t=S.teams.find(x=>x.id===d.id);if(!t)return;
+    S.thread={id:t.id+"_"+S.uid,rookieId:t.id,rn:"#"+t.number+" "+t.name,label:"#"+t.number+" "+t.name};
+    S.view="chat";render();
+  }
+  else if(d.act==="save")save();
+  else if(d.act==="devopen"){S.view="dev";S.err="";S.confirm=null;if(S.dev)subTeams();render()}
+  else if(d.act==="devback"){S.view=S.me?"dash":"home";S.err="";render()}
+  else if(d.act==="devlock"){S.dev=false;S.err="";render()}
+  else if(d.act==="devgo")devGo();
+  else if(d.act==="del"){
+    if(S.confirm!==d.id){S.confirm=d.id;return render()}
+    S.confirm=null;S.err="";
+    try{await S.db.doc("teams/"+d.id).delete()}catch(x){S.err="Delete failed. Deleting another team's data needs owner or editor access to this page."}
+    render();
+  }
+  else if(d.act==="send")send();
+});
+document.addEventListener("change",e=>{if(e.target.classList.contains("need"))e.target.parentElement.classList.toggle("on",e.target.checked)});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="msg")send()});
+
+async function save(){
+  const number=$("#num").value.trim(),name=$("#nm").value.trim(),region=$("#reg").value.trim();
+  const rookie=S.role==="rookie";
+  const needs=rookie?[...document.querySelectorAll(".need:checked")].map(x=>x.value):[];
+  const request=rookie?$("#req").value.trim():"";
+  if(!number||!name||!region){S.err="Please fill in team number, name and country/state.";return render()}
+  if(rookie&&(!needs.length||!request)){S.err="Pick at least one area and describe your request.";return render()}
+  const doc={role:S.role,number,name,region,needs,request,ts:Date.now()};
+  try{
+    await S.db.doc("teams/"+S.uid).set(doc);
+    S.me=doc;S.err="";
+    if(!S.subbed)subscribe();
+    S.view="dash";render();
+  }catch(x){S.err="Could not save. You may need edit access to this page.";render()}
+}
+async function send(){
+  const el=$("#msg");if(!el)return;const text=el.value.trim();if(!text||!S.thread)return;
+  const t=S.thread,m=threads()[t.id]||[],f=m[0]||{};
+  const vet=S.role==="veteran";
+  const rookieId=vet?(t.rookieId||f.rookieId):S.uid,vetId=vet?S.uid:(f.vetId||t.vetId);
+  const myLabel="#"+S.me.number+" "+S.me.name;
+  const rec={thread:t.id,rookieId,vetId,rn:vet?(t.rn||f.rn):myLabel,vn:vet?myLabel:(f.vn||""),from:S.uid,fromLabel:myLabel,text,ts:Date.now()};
+  el.value="";
+  try{await S.db.collection("messages").add(rec)}catch(x){el.value=text;S.err="Message failed to send.";}
+}
+function devView(){
+  const back='<button class="btn alt" data-act="devback">Back</button>';
+  const er=`<p class="muted" style="color:#c00">${esc(S.err)}</p>`;
+  if(!S.dev)return `<h2>Dev mode</h2><div class="card"><label>Dev code</label><input type="text" id="dc" autocomplete="off">${er}<div class="row"><button class="btn" data-act="devgo">Unlock</button>${back}</div></div>`;
+  return `<h2>Dev mode</h2><div class="tabs">${back}<button class="btn alt" data-act="devlock">Lock</button></div>${er}`+(S.teams.length?S.teams.map(t=>`<div class="card team"><div class="top"><h3>${label(t)} <span class="muted">(${esc(t.role)})</span></h3><span class="muted">${esc(t.region)}</span></div><div>${esc(t.request)}</div><div><button class="btn" data-act="del" data-id="${esc(t.id)}">${S.confirm===t.id?"Click again to delete":"Delete"}</button></div></div>`).join(""):'<div class="card muted">No teams yet.</div>');
+}
+async function devGo(){
+  try{
+    const v=($("#dc").value||"").trim();
+    const h=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+    if(h===DEVHASH){S.dev=true;S.err="";subTeams()}else S.err="Wrong code.";
+  }catch(x){S.err="Could not check the code."}
+  render();
+}
+function subTeams(){
+  if(S.tsub||!S.db)return;S.tsub=true;
+  S.db.collection("teams").onSnapshot(s=>{S.teams=s.docs.map(d=>({id:d.id,...d.data()}));if(S.view!=="setup")render()},()=>{});
+}
+function subscribe(){
+  S.subbed=true;
+  subTeams();
+  const f=S.me.role==="rookie"?"rookieId":"vetId";
+  S.db.collection("messages").where(f,"==",S.uid).onSnapshot(s=>{S.msgs=s.docs.map(d=>d.data());if(S.view!=="setup")render()},()=>{});
+}
+(async()=>{
+  try{
+    const [db,user]=await Promise.all([claude.use("db"),claude.use("user")]);
+    S.db=(db&&user)?db:null;
+    if(db&&user){
+      S.uid=await user.id();
+      const snap=await db.doc("teams/"+S.uid).get();
+      if(snap.exists){S.me=snap.data();S.role=S.me.role;S.view="dash";subscribe()}
+    }
+  }catch(x){S.db=null}
+  S.ready=true;render();
+})();
+</script>
+</body>
+</html>
